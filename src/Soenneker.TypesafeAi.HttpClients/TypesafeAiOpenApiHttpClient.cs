@@ -14,6 +14,8 @@ namespace Soenneker.TypesafeAi.HttpClients;
 ///<inheritdoc cref="ITypesafeAiOpenApiHttpClient"/>
 public sealed class TypesafeAiOpenApiHttpClient : ITypesafeAiOpenApiHttpClient
 {
+    private readonly string _httpClientCacheKey = $"{nameof(TypesafeAiOpenApiHttpClient)}:{Guid.NewGuid():N}";
+
     private readonly IHttpClientCache _httpClientCache;
     private readonly IConfiguration _config;
 
@@ -27,7 +29,7 @@ public sealed class TypesafeAiOpenApiHttpClient : ITypesafeAiOpenApiHttpClient
 
     public ValueTask<HttpClient> Get(CancellationToken cancellationToken = default)
     {
-        return _httpClientCache.Get(nameof(TypesafeAiOpenApiHttpClient), (config: _config, baseUrl: _config["TypesafeAi:ClientBaseUrl"] ?? _prodBaseUrl), static state =>
+        return _httpClientCache.Get(_httpClientCacheKey, (config: _config, baseUrl: _config["TypesafeAi:ClientBaseUrl"] ?? _prodBaseUrl), static state =>
         {
             var apiKey = state.config.GetValueStrict<string>("TypesafeAi:ApiKey");
             string authHeaderName = state.config["TypesafeAi:AuthHeaderName"] ?? "Authorization";
@@ -47,11 +49,11 @@ public sealed class TypesafeAiOpenApiHttpClient : ITypesafeAiOpenApiHttpClient
 
     public void Dispose()
     {
-        _httpClientCache.RemoveSync(nameof(TypesafeAiOpenApiHttpClient));
+        _httpClientCache.RemoveSync(_httpClientCacheKey);
     }
 
     public ValueTask DisposeAsync()
     {
-        return _httpClientCache.Remove(nameof(TypesafeAiOpenApiHttpClient));
+        return _httpClientCache.Remove(_httpClientCacheKey);
     }
 }
