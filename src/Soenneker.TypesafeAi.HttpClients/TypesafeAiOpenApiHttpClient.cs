@@ -31,7 +31,7 @@ public sealed class TypesafeAiOpenApiHttpClient : ITypesafeAiOpenApiHttpClient
     {
         return _httpClientCache.Get(_httpClientCacheKey, (config: _config, baseUrl: _config["TypesafeAi:ClientBaseUrl"] ?? _prodBaseUrl), static state =>
         {
-            var apiKey = state.config.GetValueStrict<string>("TypesafeAi:ApiKey");
+            var apiKey = state.config.GetStringStrict("TypesafeAi:ApiKey");
             string authHeaderName = state.config["TypesafeAi:AuthHeaderName"] ?? "Authorization";
             string authHeaderValueTemplate = state.config["TypesafeAi:AuthHeaderValueTemplate"] ?? "Bearer {token}";
             string authHeaderValue = authHeaderValueTemplate.Replace("{token}", apiKey, StringComparison.Ordinal);
