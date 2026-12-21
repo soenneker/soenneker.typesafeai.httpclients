@@ -14,12 +14,12 @@ namespace Soenneker.TypesafeAi.HttpClients;
 ///<inheritdoc cref="ITypesafeAiOpenApiHttpClient"/>
 public sealed class TypesafeAiOpenApiHttpClient : ITypesafeAiOpenApiHttpClient
 {
-    private readonly string _httpClientCacheKey = $"{nameof(TypesafeAiOpenApiHttpClient)}:{Guid.NewGuid():N}";
+    private readonly string _httpClientCacheKey = CreateCacheKey();
 
     private readonly IHttpClientCache _httpClientCache;
     private readonly IConfiguration _config;
 
-    private const string _prodBaseUrl = "https://api.typesafe.ai";
+    private static readonly Uri _prodBaseAddress = new("https://api.typesafe.ai");
 
     public TypesafeAiOpenApiHttpClient(IHttpClientCache httpClientCache, IConfiguration config)
     {
@@ -29,22 +29,30 @@ public sealed class TypesafeAiOpenApiHttpClient : ITypesafeAiOpenApiHttpClient
 
     public ValueTask<HttpClient> Get(CancellationToken cancellationToken = default)
     {
-        return _httpClientCache.Get(_httpClientCacheKey, (config: _config, baseUrl: _config["TypesafeAi:ClientBaseUrl"] ?? _prodBaseUrl), static state =>
+        return _httpClientCache.Get(_httpClientCacheKey, _config, static config =>
         {
-            var apiKey = state.config.GetStringStrict("TypesafeAi:ApiKey");
-            string authHeaderName = state.config["TypesafeAi:AuthHeaderName"] ?? "Authorization";
-            string authHeaderValueTemplate = state.config["TypesafeAi:AuthHeaderValueTemplate"] ?? "Bearer {token}";
-            string authHeaderValue = authHeaderValueTemplate.Replace("{token}", apiKey, StringComparison.Ordinal);
+            string? baseUrl = config["TypesafeAi:ClientBaseUrl"];
+            var apiKey = config.GetStringStrict("TypesafeAi:ApiKey");
+            string authHeaderName = config["TypesafeAi:AuthHeaderName"] ?? "Authorization";
+            string? template = config["TypesafeAi:AuthHeaderValueTemplate"];
+            string authHeaderValue = template is null ? "Bearer " + apiKey : template.Replace("{token}", apiKey, StringComparison.Ordinal);
 
             return new HttpClientOptions
             {
-                BaseAddress = new Uri(state.baseUrl),
+                BaseAddress = baseUrl is null ? _prodBaseAddress : new Uri(baseUrl),
                 DefaultRequestHeaders = new Dictionary<string, string>
                 {
                     {authHeaderName, authHeaderValue},
                 }
             };
         }, cancellationToken);
+    }
+
+    private static string CreateCacheKey()
+    {
+        Span<byte> bytes = stackalloc byte[16];
+        Guid.NewGuid().TryWriteBytes(bytes);
+        return System.Buffers.Text.Base64Url.EncodeToString(bytes);
     }
 
     public void Dispose()
